@@ -1,0 +1,14 @@
+[Unit]
+Description=stackchan-mcp server
+After=network.target
+
+[Service]
+Type=simple
+User=ccpanel
+WorkingDirectory=/opt/claude-projects/stackchan-mcp
+EnvironmentFile=/opt/claude-projects/stackchan-mcp/.env
+ExecStart=/opt/claude-projects/stackchan-mcp/.venv/bin/python -m mcp_server.server --http --port 8002
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

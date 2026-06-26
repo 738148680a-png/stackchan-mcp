@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stack-chan MCP Control</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7f4;
+      --panel: #ffffff;
+      --ink: #18212b;
+      --muted: #667085;
+      --line: #d8dee8;
+      --green: #27745d;
+      --blue: #315f96;
+      --amber: #9a6b16;
+      --rose: #9a3d52;
+      --soft: #eef3f1;
+      --focus: #111827;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .app {
+      width: min(1180px, 100%);
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .pill {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 18px;
+      padding-top: 18px;
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    section h2 {
+      margin: 0;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 18px;
+    }
+
+    .field {
+      display: grid;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    textarea {
+      min-height: 312px;
+      resize: vertical;
+      line-height: 1.45;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .segmented button {
+      min-height: 40px;
+      border: 0;
+      border-right: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .segmented button:last-child {
+      border-right: 0;
+    }
+
+    .segmented button.active {
+      color: #fff;
+      background: var(--blue);
+    }
+
+    .checks {
+      display: grid;
+      gap: 10px;
+      padding-top: 2px;
+    }
+
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    .check input {
+      width: 18px;
+      height: 18px;
+      min-height: 18px;
+      accent-color: var(--green);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 0 18px 18px;
+    }
+
+    button.action {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      min-height: 40px;
+      padding: 9px 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--green);
+      color: #fff;
+    }
+
+    button.secondary {
+      background: var(--soft);
+      border-color: var(--line);
+      color: var(--ink);
+    }
+
+    .preview {
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    .preview .grid {
+      grid-template-columns: 1fr;
+    }
+
+    .mini {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 0 18px 18px;
+    }
+
+    .metric {
+      border-left: 4px solid var(--green);
+      background: #f8fbfa;
+      padding: 10px;
+      min-width: 0;
+    }
+
+    .metric:nth-child(2) {
+      border-left-color: var(--amber);
+    }
+
+    .metric:nth-child(3) {
+      border-left-color: var(--rose);
+    }
+
+    .metric b {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .metric span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 15px;
+      padding-top: 4px;
+    }
+
+    @media (max-width: 860px) {
+      .app {
+        padding: 16px;
+      }
+
+      header {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .status {
+        justify-content: flex-start;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .grid,
+      .mini {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Stack-chan MCP Control</h1>
+      <div class="status">
+        <span class="pill" id="mcpPill">MCP: unset</span>
+        <span class="pill" id="gatePill">Gate: on</span>
+        <span class="pill" id="mainPill">Main: ChatBox</span>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <h2>Routing</h2>
+        <div class="grid">
+          <div class="field full">
+            <label for="mcpUrl">Public MCP URL</label>
+            <input id="mcpUrl" value="https://stackchan.example.com/mcp" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="client">Main client</label>
+            <select id="client">
+              <option value="chatbox">ChatBox</option>
+              <option value="claude-code">Claude Code</option>
+              <option value="frontend">Existing frontend</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mainModel">Main model</label>
+            <input id="mainModel" placeholder="selected by client" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="wakeUrl">Frontend wake URL</label>
+            <input id="wakeUrl" value="http://127.0.0.1:3200/wake" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="sessionId">Frontend session</label>
+            <input id="sessionId" value="latest" autocomplete="off">
+          </div>
+        </div>
+
+        <h2>Gatekeeper</h2>
+        <div class="grid">
+          <div class="field full">
+            <label>Small model provider</label>
+            <div class="segmented" id="providerTabs">
+              <button type="button" data-provider="anthropic" class="active">Haiku</button>
+              <button type="button" data-provider="gemini">Flash</button>
+              <button type="button" data-provider="off">Off</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="smallModel">Small model</label>
+            <input id="smallModel" placeholder="provider model id" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="wakeWord">Wake word</label>
+            <input id="wakeWord" value="年年" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="fallback">Gate fallback</label>
+            <select id="fallback">
+              <option value="drop">Drop</option>
+              <option value="forward">Forward</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="timeout">Timeout seconds</label>
+            <input id="timeout" type="number" min="1" max="20" step="1" value="4">
+          </div>
+          <div class="field full checks">
+            <label class="check">
+              <input id="gateEnabled" type="checkbox" checked>
+              <span>Enable small-model gate</span>
+            </label>
+            <label class="check">
+              <input id="wakeBypass" type="checkbox" checked>
+              <span>Wake word bypasses gate</span>
+            </label>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="action primary" id="copyEnv" type="button">Copy .env</button>
+          <button class="action secondary" id="copyJson" type="button">Copy JSON</button>
+          <button class="action secondary" id="downloadJson" type="button">Download JSON</button>
+        </div>
+      </section>
+
+      <section class="preview">
+        <h2>Generated config</h2>
+        <div class="grid">
+          <div class="field full">
+            <label for="envOutput">.env</label>
+            <textarea id="envOutput" spellcheck="false"></textarea>
+          </div>
+        </div>
+        <div class="mini">
+          <div class="metric">
+            <b>Wake</b>
+            <span id="wakeMetric">年年</span>
+          </div>
+          <div class="metric">
+            <b>Small</b>
+            <span id="smallMetric">anthropic</span>
+          </div>
+          <div class="metric">
+            <b>Main</b>
+            <span id="mainMetric">ChatBox</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const state = {
+      provider: 'anthropic'
+    };
+
+    const els = {
+      mcpUrl: document.getElementById('mcpUrl'),
+      client: document.getElementById('client'),
+      mainModel: document.getElementById('mainModel'),
+      wakeUrl: document.getElementById('wakeUrl'),
+      sessionId: document.getElementById('sessionId'),
+      smallModel: document.getElementById('smallModel'),
+      wakeWord: document.getElementById('wakeWord'),
+      fallback: document.getElementById('fallback'),
+      timeout: document.getElementById('timeout'),
+      gateEnabled: document.getElementById('gateEnabled'),
+      wakeBypass: document.getElementById('wakeBypass'),
+      envOutput: document.getElementById('envOutput'),
+      mcpPill: document.getElementById('mcpPill'),
+      gatePill: document.getElementById('gatePill'),
+      mainPill: document.getElementById('mainPill'),
+      wakeMetric: document.getElementById('wakeMetric'),
+      smallMetric: document.getElementById('smallMetric'),
+      mainMetric: document.getElementById('mainMetric')
+    };
+
+    function config() {
+      return {
+        mcpUrl: els.mcpUrl.value.trim(),
+        wakeWord: els.wakeWord.value.trim() || '年年',
+        gate: {
+          enabled: els.gateEnabled.checked,
+          provider: state.provider,
+          model: els.smallModel.value.trim(),
+          fallback: els.fallback.value,
+          timeout: Number(els.timeout.value || 4),
+          wakeWordBypass: els.wakeBypass.checked
+        },
+        main: {
+          client: els.client.value,
+          model: els.mainModel.value.trim()
+        },
+        frontend: {
+          wakeUrl: els.wakeUrl.value.trim(),
+          sessionId: els.sessionId.value.trim()
+        }
+      };
+    }
+
+    function envText(cfg) {
+      const provider = cfg.gate.provider === 'off' ? 'off' : cfg.gate.provider;
+      return [
+        'STACKCHAN_IP=',
+        'MAC_IP=',
+        'FISH_AUDIO_KEY=',
+        '',
+        'STACKCHAN_PORT=8002',
+        'AUDIO_SERVE_PORT=5060',
+        '',
+        `STACKCHAN_VOICE_WAKE_WORDS=${cfg.wakeWord}`,
+        `STACKCHAN_GATE_ENABLED=${cfg.gate.enabled ? '1' : '0'}`,
+        `STACKCHAN_GATE_PROVIDER=${provider}`,
+        `STACKCHAN_GATE_MODEL=${cfg.gate.model}`,
+        `STACKCHAN_GATE_TIMEOUT=${cfg.gate.timeout}`,
+        `STACKCHAN_GATE_FALLBACK=${cfg.gate.fallback}`,
+        `STACKCHAN_GATE_WAKE_WORD_BYPASS=${cfg.gate.wakeWordBypass ? '1' : '0'}`,
+        '',
+        'ANTHROPIC_API_KEY=',
+        'GEMINI_API_KEY=',
+        '',
+        `STACKCHAN_PUBLIC_MCP_URL=${cfg.mcpUrl}`,
+        `STACKCHAN_FRONTEND_WAKE_URL=${cfg.frontend.wakeUrl}`,
+        `STACKCHAN_FRONTEND_SESSION_ID=${cfg.frontend.sessionId}`,
+        `STACKCHAN_FRONTEND_MODEL=${cfg.main.client === 'claude-code' ? '' : cfg.main.model}`
+      ].join('\n');
+    }
+
+    function render() {
+      const cfg = config();
+      els.envOutput.value = envText(cfg);
+      els.mcpPill.textContent = `MCP: ${cfg.mcpUrl || 'unset'}`;
+      els.gatePill.textContent = `Gate: ${cfg.gate.enabled ? cfg.gate.provider : 'off'}`;
+      els.mainPill.textContent = `Main: ${labelClient(cfg.main.client)}`;
+      els.wakeMetric.textContent = cfg.wakeWord;
+      els.smallMetric.textContent = cfg.gate.enabled ? `${cfg.gate.provider}${cfg.gate.model ? ' / ' + cfg.gate.model : ''}` : 'off';
+      els.mainMetric.textContent = cfg.main.client === 'claude-code' ? 'Claude Code' : (cfg.main.model || labelClient(cfg.main.client));
+      els.mainModel.disabled = cfg.main.client === 'claude-code';
+      localStorage.setItem('stackchan-control-panel', JSON.stringify(cfg));
+    }
+
+    function labelClient(value) {
+      if (value === 'claude-code') return 'Claude Code';
+      if (value === 'frontend') return 'Frontend';
+      return 'ChatBox';
+    }
+
+    function restore() {
+      const raw = localStorage.getItem('stackchan-control-panel');
+      if (!raw) return;
+      try {
+        const cfg = JSON.parse(raw);
+        els.mcpUrl.value = cfg.mcpUrl || els.mcpUrl.value;
+        els.wakeWord.value = cfg.wakeWord || '年年';
+        els.client.value = cfg.main?.client || 'chatbox';
+        els.mainModel.value = cfg.main?.model || '';
+        els.wakeUrl.value = cfg.frontend?.wakeUrl || els.wakeUrl.value;
+        els.sessionId.value = cfg.frontend?.sessionId || 'latest';
+        els.smallModel.value = cfg.gate?.model || '';
+        els.fallback.value = cfg.gate?.fallback || 'drop';
+        els.timeout.value = cfg.gate?.timeout || 4;
+        els.gateEnabled.checked = cfg.gate?.enabled !== false;
+        els.wakeBypass.checked = cfg.gate?.wakeWordBypass !== false;
+        setProvider(cfg.gate?.provider || 'anthropic');
+      } catch {
+        setProvider('anthropic');
+      }
+    }
+
+    function setProvider(provider) {
+      state.provider = provider;
+      document.querySelectorAll('#providerTabs button').forEach(button => {
+        button.classList.toggle('active', button.dataset.provider === provider);
+      });
+      render();
+    }
+
+    async function copy(text) {
+      await navigator.clipboard.writeText(text);
+    }
+
+    document.querySelectorAll('input, select, textarea').forEach(input => {
+      input.addEventListener('input', render);
+      input.addEventListener('change', render);
+    });
+
+    document.getElementById('providerTabs').addEventListener('click', event => {
+      const button = event.target.closest('button[data-provider]');
+      if (button) setProvider(button.dataset.provider);
+    });
+
+    document.getElementById('copyEnv').addEventListener('click', () => copy(els.envOutput.value));
+    document.getElementById('copyJson').addEventListener('click', () => copy(JSON.stringify(config(), null, 2)));
+    document.getElementById('downloadJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(config(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'stackchan-control-panel.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    restore();
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "mcpUrl": "https://stackchan.example.com/mcp",
+  "wakeWord": "年年",
+  "gate": {
+    "enabled": true,
+    "provider": "anthropic",
+    "model": "",
+    "fallback": "drop",
+    "wakeWordBypass": true
+  },
+  "main": {
+    "client": "chatbox",
+    "model": ""
+  },
+  "frontend": {
+    "wakeUrl": "http://127.0.0.1:3200/wake",
+    "sessionId": "latest"
+  }
+}

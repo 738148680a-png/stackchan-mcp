@@ -18,6 +18,13 @@ from scripts.stackchan_frontend_wake import (  # noqa: E402
     forward_to_frontend,
     parse_wake_words,
 )
+from scripts.stackchan_voice_gate import (  # noqa: E402
+    DEFAULT_GATE_FALLBACK,
+    DEFAULT_WAKE_WORDS,
+    build_gate_config,
+    env_bool,
+    evaluate_voice_gate,
+)
 
 
 def load_env_file(path: Path) -> None:
@@ -91,7 +98,16 @@ def resolve_wake_session(session_id: str, title: str = "") -> str:
     return session_id
 
 
-def forward_event_to_frontend(event: dict[str, Any], args: argparse.Namespace) -> dict[str, Any] | None:
+def frontend_forwarding_requested(args: argparse.Namespace) -> bool:
+    return bool(args.wake_url or args.wake_session_id or args.wake_session_title)
+
+
+def forward_event_to_frontend(
+    event: dict[str, Any],
+    args: argparse.Namespace,
+    *,
+    wake_words: tuple[str, ...] | None = None,
+) -> dict[str, Any] | None:
     wake_session_id = resolve_wake_session(args.wake_session_id, args.wake_session_title)
     wake_url = args.wake_url
     if not wake_url and wake_session_id:
@@ -110,7 +126,7 @@ def forward_event_to_frontend(event: dict[str, Any], args: argparse.Namespace) -
         force=not args.wake_no_force,
         quiet_minutes=args.wake_quiet_minutes,
         prompt_prefix=args.prompt_prefix,
-        wake_words=parse_wake_words(args.wake_words),
+        wake_words=parse_wake_words(args.wake_words) if wake_words is None else wake_words,
     )
 
 
@@ -202,11 +218,44 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--wake-words",
-        default=os.environ.get("STACKCHAN_VOICE_WAKE_WORDS", ""),
+        default=os.environ.get("STACKCHAN_VOICE_WAKE_WORDS", DEFAULT_WAKE_WORDS),
         help=(
-            "Comma-separated activation words. If set, frontend forwarding only happens when "
-            "the transcript starts with one of these words; inbox logging still happens."
+            "Comma-separated activation words. Default: 年年. When the small-model gate is "
+            "enabled, wake-word matches bypass the gate; otherwise wake words are the gate."
         ),
+    )
+    parser.add_argument(
+        "--gate",
+        action=argparse.BooleanOptionalAction,
+        default=env_bool("STACKCHAN_GATE_ENABLED", True),
+        help="Use a small model to drop background transcripts before waking the main model.",
+    )
+    parser.add_argument(
+        "--gate-provider",
+        default=os.environ.get("STACKCHAN_GATE_PROVIDER", ""),
+        help="Small-model provider: anthropic, gemini, or off. Empty auto-detects from API keys.",
+    )
+    parser.add_argument(
+        "--gate-model",
+        default=os.environ.get("STACKCHAN_GATE_MODEL", ""),
+        help="Small model used for gatekeeping, e.g. a Haiku or Gemini Flash model.",
+    )
+    parser.add_argument(
+        "--gate-timeout",
+        type=float,
+        default=float(os.environ.get("STACKCHAN_GATE_TIMEOUT", "4")),
+    )
+    parser.add_argument(
+        "--gate-fallback",
+        choices=("drop", "forward"),
+        default=os.environ.get("STACKCHAN_GATE_FALLBACK", DEFAULT_GATE_FALLBACK),
+        help="What to do if the small-model gate is unavailable. Default: drop.",
+    )
+    parser.add_argument(
+        "--gate-wake-word-bypass",
+        action=argparse.BooleanOptionalAction,
+        default=env_bool("STACKCHAN_GATE_WAKE_WORD_BYPASS", True),
+        help="Let configured wake words pass without spending a small-model request.",
     )
     return parser
 
@@ -224,6 +273,16 @@ def main() -> int:
     client = StackchanClient(config)
     consumed = 0
     inbox_path = None if args.no_inbox else resolve_inbox_path(args.inbox)
+    wake_words = parse_wake_words(args.wake_words)
+    gate_config = build_gate_config(
+        enabled=args.gate,
+        wake_words=wake_words,
+        provider=args.gate_provider,
+        model=args.gate_model,
+        timeout=args.gate_timeout,
+        fallback=args.gate_fallback,
+        wake_word_bypass=args.gate_wake_word_bypass,
+    )
 
     while True:
         try:
@@ -252,9 +311,18 @@ def main() -> int:
                     }
                     if inbox_path is not None and should_append_to_inbox(event):
                         append_event(event, inbox_path)
-                    frontend = forward_event_to_frontend(event, args)
-                    if frontend is not None:
-                        event["frontend"] = frontend
+                    if frontend_forwarding_requested(args):
+                        gate = evaluate_voice_gate(str(event.get("text") or ""), gate_config)
+                        event["voice_gate"] = gate
+                        if gate.get("allow"):
+                            frontend = forward_event_to_frontend(event, args, wake_words=())
+                            if frontend is not None:
+                                event["frontend"] = frontend
+                        else:
+                            event["frontend"] = {
+                                "ok": False,
+                                "skipped": "voice gate rejected transcript",
+                            }
                 elif args.verbose_idle or args.once:
                     event = {
                         "type": "idle",

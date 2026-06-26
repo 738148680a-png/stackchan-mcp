@@ -1,0 +1,14 @@
+[Unit]
+Description=stackchan-mcp voice bridge
+After=network.target stackchan-mcp.service
+
+[Service]
+Type=simple
+User=ccpanel
+WorkingDirectory=/opt/claude-projects/stackchan-mcp
+EnvironmentFile=/opt/claude-projects/stackchan-mcp/.env
+ExecStart=/opt/claude-projects/stackchan-mcp/.venv/bin/python scripts/stackchan_voice_bridge.py --lang zh --interval 1
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
